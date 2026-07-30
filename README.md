@@ -68,10 +68,6 @@ Recto doesn't throw a neural model at the problem and pray. Instead, we built a 
 
 This is our most critical innovation. We calculate:
 
-```
-coherence = (IR keywords matched) / (total career months)
-```
-
 A junior developer who stuffs 20 buzzwords into a 1-line bio gets a **high keyword count but near-zero career depth**, producing an extremely low coherence ratio. A 10-year veteran with 3 genuine IR roles gets rewarded. This single heuristic eliminates ~90% of honeypots before any scoring even begins.
 
 ### Behavioral Multipliers
