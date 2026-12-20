@@ -24,7 +24,6 @@ The constraints are brutal:
 - CPU-only, no GPU
 - `--network=none` (zero internet)
 - ≤ 16 GB RAM
-- **Byte-identical output across runs** (deterministic)
 
 ## Why Most Approaches Fail
 
