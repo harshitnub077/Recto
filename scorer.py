@@ -106,6 +106,24 @@ def load_data(filepath='filtered_candidates.pkl'):
         return pickle.load(f)
 
 # ANTI-GAMING: Coherence ratio
+def recency_multiplier(days_since_active):
+    """Weight for how recently a candidate was active.
+
+    An unknown recency returns 1.0. Penalising an absent field would scale
+    every candidate by the same constant, which compresses the scores
+    without ordering anything.
+    """
+    if days_since_active is None or pd.isna(days_since_active):
+        return 1.0
+    if days_since_active <= 30:
+        return 1.0
+    if days_since_active <= 60:
+        return 0.85
+    if days_since_active <= 90:
+        return 0.70
+    return 0.50
+
+
 def coherence_score(text, term_list):
     text_lower = str(text).lower()
     total_words = max(len(text_lower.split()), 1)
@@ -463,16 +481,7 @@ def score_candidates(df, weights=None, semantic_scores_map=None):
         # STEP 2: Behavioral multiplier (NEVER below 0.4)
         behavioral_mult = 1.0
         
-        days_since_active = row.get('active_days_since_last_login', 999)
-        if pd.isna(days_since_active): days_since_active = 999
-        if days_since_active <= 30:
-            behavioral_mult *= 1.0
-        elif days_since_active <= 60:
-            behavioral_mult *= 0.85
-        elif days_since_active <= 90:
-            behavioral_mult *= 0.70
-        else:
-            behavioral_mult *= 0.50
+        behavioral_mult *= recency_multiplier(row.get('active_days_since_last_login'))
             
         open_to_work = row.get('open_to_work', False)
         if not open_to_work:
