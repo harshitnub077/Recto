@@ -1,4 +1,5 @@
 import pandas as pd
+import datetime
 import json
 import re
 import os
@@ -114,17 +115,28 @@ def load_data(config):
             df['recruiter_saves'] = df['redrob_signals'].apply(lambda x: safe_get(x, 'saved_by_recruiters_30d', 0))
             df['assessment_scores'] = df['redrob_signals'].apply(lambda x: safe_get(x, 'skill_assessment_scores', {}))
             
-            def calc_active_days(x):
-                date_str = safe_get(x, 'last_active_date')
-                if not date_str: return 999
-                try:
-                    dt = datetime.datetime.strptime(date_str, "%Y-%m-%d")
-                    return (datetime.datetime.now() - dt).days
-                except Exception:
-                    return 999
-            df['active_days_since_last_login'] = df['redrob_signals'].apply(calc_active_days)
+            df['active_days_since_last_login'] = df['redrob_signals'].apply(active_days_from_signals)
     
     return df
+
+def active_days_from_signals(signals):
+    """Days since the candidate was last active, or None when unrecorded.
+
+    None means "no signal", which is not the same as "stale". A dataset
+    without last_active_date must not be read as every candidate being
+    maximally inactive.
+    """
+    if not isinstance(signals, dict):
+        return None
+    date_str = signals.get('last_active_date')
+    if not date_str:
+        return None
+    try:
+        dt = datetime.datetime.strptime(date_str, "%Y-%m-%d")
+    except (ValueError, TypeError):
+        return None
+    return (datetime.datetime.now() - dt).days
+
 
 def apply_filters(df, config):
     """

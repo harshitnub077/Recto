@@ -95,8 +95,8 @@ def generate_reasoning(row, score, rank):
     open_to_work = row.get('open_to_work', False)
     github = row.get('github_stars', -1)
     if pd.isna(github): github = -1
-    days_ago = row.get('active_days_since_last_login', 999)
-    if pd.isna(days_ago): days_ago = 999
+    days_ago = row.get('active_days_since_last_login')
+    if days_ago is not None and pd.isna(days_ago): days_ago = None
 
     raw_skills = row.get('raw_skills', [])
     if not isinstance(raw_skills, list): raw_skills = []
@@ -200,7 +200,7 @@ def generate_reasoning(row, score, rank):
         concerns.append(f"long notice period ({int(notice)} days) could delay onboarding")
     if rr < 0.3 and not is_ghost:
         concerns.append(f"low recruiter response rate ({rr:.0%}) raises reachability concerns")
-    if days_ago > 120:
+    if days_ago is not None and days_ago > 120:
         concerns.append(f"last active {int(days_ago)} days ago, raising availability questions")
     if country != 'India' and not row.get('willing_to_relocate', True):
         concerns.append(f"based in {country} and not willing to relocate")
@@ -228,18 +228,27 @@ def generate_reasoning(row, score, rank):
     return " ".join(parts)
 
 
-def estimate_ndcg10(df_ranked):
-    def proxy_grade(row):
-        if row.get('wrong_domain') or row.get('active_days_since_last_login', 999) > 180:
-            return 0
-        if row.get('genuine_practitioner'):
-            if row.get('ultra_rare_hit_count', 0) >= 2:
-                return 3
-            elif row.get('ultra_rare_hit_count', 0) >= 1:
-                return 2
-            return 1
+def proxy_grade(row):
+    """Relevance grade 0-3 used by the self-evaluated NDCG proxy.
+
+    An unknown recency does not zero the grade: only a recorded date older
+    than 180 days does.
+    """
+    days = row.get('active_days_since_last_login')
+    stale = days is not None and not pd.isna(days) and days > 180
+    if row.get('wrong_domain') or stale:
         return 0
-    
+    if not row.get('genuine_practitioner'):
+        return 0
+    hits = row.get('ultra_rare_hit_count', 0)
+    if hits >= 2:
+        return 3
+    if hits >= 1:
+        return 2
+    return 1
+
+
+def estimate_ndcg10(df_ranked):
     top10 = df_ranked.head(10).copy()
     top10['proxy_grade'] = top10.apply(proxy_grade, axis=1)
     
@@ -267,7 +276,11 @@ def generate_exclusion_report(df_ranked, output_dir):
         if row.get('wrong_domain'):
             reasons.append("wrong domain (CV/speech)")
         if row.get('ghost_flag'):
-            reasons.append(f"unreachable ({int(row.get('active_days_since_last_login', 999))}d inactive)")
+            days = row.get('active_days_since_last_login')
+            if days is None or pd.isna(days):
+                reasons.append("unreachable (no recent activity signal)")
+            else:
+                reasons.append(f"unreachable ({int(days)}d inactive)")
         if row.get('services_flag') and not row.get('genuine_practitioner'):
             reasons.append("services-only background, no genuine IR depth")
         if row.get('ultra_rare_hit_count', 0) == 0:
